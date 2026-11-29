@@ -244,7 +244,10 @@ class UserGoalsRepository:
         return self.get_by_id(goal_id)
 
     def activate_goal(self, user_id: int, goal_id: int) -> UserGoalPublic | None:
-        """Mark a goal as active.
+        """Deactivate other goals before activating the owned target.
+
+        Use the unit-of-work repository while holding the user lock. Deactivation
+        precedes activation to satisfy the immediate one-active-goal index.
 
         Args:
             user_id: User ID.
@@ -254,8 +257,8 @@ class UserGoalsRepository:
             The updated goal if it exists, otherwise None.
 
         Notes:
-            Atomically set one goal as active and deactivate all others for the user.
-            Ensures that at most one goal is active per user.
+            The caller owns the transaction; it must roll back if the target is
+            missing or readback fails after other goals have been deactivated.
 
         Raises:
             DatabaseError: If the database operation fails.
@@ -263,6 +266,7 @@ class UserGoalsRepository:
             ValidationError: If a stored row violates the public schema.
         """
 
+        self._executor.execute_write(QUERIES.user_goals.deactivate_other_goals, (user_id, goal_id))
         sql = QUERIES.user_goals.activate_goal
         self._executor.execute_write(sql, (goal_id, user_id))
         return self.get_by_id(goal_id)

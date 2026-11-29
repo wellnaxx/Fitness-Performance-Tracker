@@ -1,13 +1,16 @@
+-- Exercise-name visibility uses scalar equality with range overlap.
+CREATE EXTENSION IF NOT EXISTS btree_gist;
+
 -- =========================
 -- USERS
 -- =========================
 CREATE TABLE IF NOT EXISTS public.users (
     id INT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    username VARCHAR(50) NOT NULL UNIQUE,
+    username VARCHAR(50) NOT NULL CONSTRAINT users_username_key UNIQUE,
     first_name VARCHAR(50) NOT NULL,
     last_name VARCHAR(50) NOT NULL,
     date_of_birth DATE NOT NULL,
-    email VARCHAR(255) NOT NULL UNIQUE,
+    email VARCHAR(255) NOT NULL CONSTRAINT users_email_key UNIQUE,
     password_hash TEXT NOT NULL,
     profile_picture_url TEXT,
     token_version INT NOT NULL DEFAULT 0,
@@ -37,7 +40,7 @@ CREATE TABLE IF NOT EXISTS public.user_goals (
     
 );
 CREATE INDEX ON public.user_goals (user_id);
-CREATE INDEX ON public.user_goals (user_id) WHERE is_active = TRUE;
+CREATE UNIQUE INDEX user_goals_one_active_per_user ON public.user_goals (user_id) WHERE is_active = TRUE;
 
 -- =========================
 -- EXERCISES
@@ -54,7 +57,14 @@ CREATE TABLE IF NOT EXISTS public.exercises (
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL
+    FOREIGN KEY (created_by) REFERENCES public.users(id) ON DELETE SET NULL,
+    -- A custom name occupies its owner's ID; a global name occupies all owners.
+    -- This preserves exact, case-sensitive names and allows different users to
+    -- share custom names while preventing custom/global name collisions.
+    CONSTRAINT exercises_visible_name_excl EXCLUDE USING gist (
+        name WITH =,
+        (int8range(created_by::bigint, created_by::bigint, '[]')) WITH &&
+    )
 );
 CREATE INDEX ON public.exercises (created_by) WHERE is_custom = TRUE;
 CREATE INDEX ON public.exercises (muscle_group);
@@ -90,7 +100,9 @@ CREATE TABLE IF NOT EXISTS public.workout_exercises (
     notes TEXT,
 
     FOREIGN KEY (workout_id) REFERENCES public.workouts(id) ON DELETE CASCADE,
-    FOREIGN KEY (exercise_id) REFERENCES public.exercises(id)
+    FOREIGN KEY (exercise_id) REFERENCES public.exercises(id),
+    CONSTRAINT workout_exercises_workout_id_order_index_key
+        UNIQUE (workout_id, order_index) DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON public.workout_exercises (workout_id);
 CREATE INDEX ON public.workout_exercises (exercise_id);
@@ -109,7 +121,9 @@ CREATE TABLE IF NOT EXISTS public.set_entries (
     completed BOOLEAN NOT NULL DEFAULT TRUE,
     created_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
-    FOREIGN KEY (workout_exercise_id) REFERENCES public.workout_exercises(id) ON DELETE CASCADE
+    FOREIGN KEY (workout_exercise_id) REFERENCES public.workout_exercises(id) ON DELETE CASCADE,
+    CONSTRAINT set_entries_workout_exercise_id_set_number_key
+        UNIQUE (workout_exercise_id, set_number) DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON public.set_entries (workout_exercise_id);
 
@@ -143,7 +157,9 @@ CREATE TABLE IF NOT EXISTS public.workout_template_exercises (
     notes TEXT,
 
     FOREIGN KEY (workout_template_id) REFERENCES public.workout_templates(id) ON DELETE CASCADE,
-    FOREIGN KEY (exercise_id) REFERENCES public.exercises(id)
+    FOREIGN KEY (exercise_id) REFERENCES public.exercises(id),
+    CONSTRAINT workout_template_exercises_template_order_key
+        UNIQUE (workout_template_id, order_index) DEFERRABLE INITIALLY DEFERRED
 );
 CREATE INDEX ON public.workout_template_exercises (workout_template_id);
 

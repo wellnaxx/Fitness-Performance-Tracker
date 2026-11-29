@@ -128,6 +128,7 @@ class UserGoalsQueries:
     get_all: str
     update: str
     deactivate_goal: str
+    deactivate_other_goals: str
     activate_goal: str
     lock_for_user: str
 
@@ -308,6 +309,7 @@ class QueryRegistry:
             get_all=load_sql("user_goals/get_all.sql"),
             update=load_sql("user_goals/update.sql"),
             deactivate_goal=load_sql("user_goals/deactivate_goal.sql"),
+            deactivate_other_goals=load_sql("user_goals/deactivate_other_goals.sql"),
             activate_goal=load_sql("user_goals/activate_goal.sql"),
             lock_for_user=load_sql("user_goals/lock_for_user.sql"),
         )
