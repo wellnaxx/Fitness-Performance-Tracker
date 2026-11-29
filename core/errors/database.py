@@ -39,3 +39,17 @@ class DatabaseError(RuntimeError):
     @classmethod
     def invalid_returned_id_type(cls, value: object) -> DatabaseError:
         return cls(f"Expected returned id to be int, got {type(value).__name__}.")
+
+
+class DatabaseConflictError(DatabaseError):
+    """A recognized database constraint rejected a conflicting write (HTTP 409)."""
+
+    def __init__(self, constraint_name: str, message: str) -> None:
+        """Retain the recognized constraint and a fixed, safe public message.
+
+        Args:
+            constraint_name: Constraint identified from driver diagnostics.
+            message: Fixed application text; never driver messages or row values.
+        """
+        self.constraint_name = constraint_name
+        super().__init__(message)

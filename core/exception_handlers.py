@@ -21,7 +21,7 @@ from core.errors.body_weight_entry import (
     BodyWeightEntryNotFoundError,
     BodyWeightEntryUpdateError,
 )
-from core.errors.database import DatabaseError
+from core.errors.database import DatabaseConflictError, DatabaseError
 from core.errors.exercise import (
     ExerciseCreationError,
     ExerciseDeleteError,
@@ -91,6 +91,7 @@ _ERROR_RESPONSES: dict[type[Exception], tuple[int, str | None]] = {
     UsernameAlreadyExistsError: (status.HTTP_409_CONFLICT, None),
     EmailAlreadyExistsError: (status.HTTP_409_CONFLICT, None),
     ExerciseNameAlreadyExistsError: (status.HTTP_409_CONFLICT, None),
+    DatabaseConflictError: (status.HTTP_409_CONFLICT, None),
     BodyMeasurementDateConflictError: (status.HTTP_409_CONFLICT, None),
     BodyWeightEntryDateConflictError: (status.HTTP_409_CONFLICT, None),
     UserNotFoundError: (status.HTTP_404_NOT_FOUND, None),

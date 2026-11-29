@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from typing import TYPE_CHECKING, Final
 
+from core.errors.database import DatabaseConflictError
 from core.errors.repository import WorkoutExerciseRepositoryError
 from data import executor as default_executor
 from data.mappers.workout_exercise import map_workout_exercise
@@ -100,7 +101,7 @@ class WorkoutExerciseRepository:
                 self.logger.warning("Inserted row missing during readback | entity_id=%s", workout_exercise_id)
                 raise WorkoutExerciseRepositoryError.inserted_missing(workout_exercise_id)  # noqa: TRY301
             created = map_workout_exercise(row)
-        except WorkoutExerciseRepositoryError:
+        except (WorkoutExerciseRepositoryError, DatabaseConflictError):
             raise
         except Exception as exc:
             raise WorkoutExerciseRepositoryError.transaction_failed(exc) from exc
@@ -246,7 +247,7 @@ class WorkoutExerciseRepository:
             if updated_row is None:
                 return None
             updated = map_workout_exercise(updated_row)
-        except WorkoutExerciseRepositoryError:
+        except (WorkoutExerciseRepositoryError, DatabaseConflictError):
             raise
         except Exception as exc:
             raise WorkoutExerciseRepositoryError.transaction_failed(exc) from exc
@@ -281,7 +282,7 @@ class WorkoutExerciseRepository:
                     (workout_id,),
                 )
 
-        except WorkoutExerciseRepositoryError:
+        except (WorkoutExerciseRepositoryError, DatabaseConflictError):
             raise
         except Exception as exc:
             raise WorkoutExerciseRepositoryError.transaction_failed(exc) from exc

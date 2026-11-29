@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 from psycopg import Error
 
 from core.errors.database import DatabaseError
+from data.conflicts import conflict_from
 from data.connection import get_connection
 from repositories.set_entry_unit_of_work_repository import SetEntryUnitOfWorkRepository
 from repositories.user_goals_unit_of_work_repository import UserGoalsUnitOfWorkRepository
@@ -116,6 +117,8 @@ class PostgresUnitOfWork:
             self._workout_exercise = None
 
         if isinstance(exc, Error):
+            if conflict := conflict_from(exc):
+                raise conflict from exc
             self.logger.error("Database transaction failed", exc_info=(type(exc), exc, tb))
             raise DatabaseError.transaction_failed(exc) from exc
         if exc_type is None and rollback_error is not None:
@@ -130,6 +133,8 @@ class PostgresUnitOfWork:
         except DatabaseError:
             raise
         except Exception as exc:
+            if conflict := conflict_from(exc):
+                raise conflict from exc
             self.logger.exception("Failed to commit database unit of work")
             raise DatabaseError.transaction_failed(exc) from exc
         self._committed = True

@@ -1,5 +1,6 @@
 import logging
 
+from core.errors.database import DatabaseConflictError
 from core.errors.exercise import (
     ExerciseCreationError,
     ExerciseDeleteError,
@@ -47,6 +48,7 @@ class ExerciseService:
             The persisted exercise with its assigned ID and timestamps.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             ExerciseNameAlreadyExistsError: If the name is already visible to the user.
             ExerciseCreationError: If the repository reports a creation failure.
             DatabaseError: If persistence fails.
@@ -59,6 +61,11 @@ class ExerciseService:
 
         try:
             exercise = self.exercise_repo.create(user_id, exercise_data)
+        except DatabaseConflictError as exc:
+            if exc.constraint_name != "exercises_visible_name_excl":
+                raise
+            self.logger.warning("Exercise creation rejected: duplicate name | user_id=%s", user_id)
+            raise ExerciseNameAlreadyExistsError.already_exists(exercise_data.name) from exc
         except ExerciseRepositoryError as exc:
             self.logger.exception("Exercise creation failed | user_id=%s", user_id)
             raise ExerciseCreationError.create_failed() from exc
@@ -146,6 +153,7 @@ class ExerciseService:
             The updated exercise, or current values for an empty update.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             ExerciseNotFoundError: If the exercise is missing, unowned, predefined,
                 or disappears during the write.
             ExerciseNameAlreadyExistsError: If another visible exercise uses the requested name.
@@ -171,6 +179,13 @@ class ExerciseService:
             raise ExerciseNameAlreadyExistsError.already_exists(exercise_name=update_data.name)
         try:
             updated = self.exercise_repo.update_owned(user_id, exercise_id, update_data)
+        except DatabaseConflictError as exc:
+            if exc.constraint_name != "exercises_visible_name_excl":
+                raise
+            self.logger.warning(
+                "Exercise update rejected: duplicate name | user_id=%s exercise_id=%s", user_id, exercise_id
+            )
+            raise ExerciseNameAlreadyExistsError.already_exists(update_data.name or existing.name) from exc
         except ExerciseRepositoryError as exc:
             self.logger.exception("Exercise update failed | user_id=%s exercise_id=%s", user_id, exercise_id)
             raise ExerciseUpdateError.update_failed() from exc

@@ -16,6 +16,7 @@ from auth.jwt_handler import (
     create_refresh_token,
     decode_token,
 )
+from core.errors.database import DatabaseConflictError
 from core.errors.repository import UserRepositoryError
 from core.errors.user import (
     EmailAlreadyExistsError,
@@ -77,6 +78,7 @@ class UserService:
             UserProfile: Newly created user (public view)
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             UsernameAlreadyExists
             EmailAlreadyExists
             UserNotFoundError: Database operation failed
@@ -93,6 +95,14 @@ class UserService:
 
         try:
             user_internal = self.user_repo.create(user_data, password_hash)
+        except DatabaseConflictError as exc:
+            if exc.constraint_name == "users_username_key":
+                self.logger.warning("Registration rejected: username already registered")
+                raise UsernameAlreadyExistsError.already_taken(user_data.username) from exc
+            if exc.constraint_name == "users_email_key":
+                self.logger.warning("Registration rejected: email already registered")
+                raise EmailAlreadyExistsError.already_registered(user_data.email) from exc
+            raise
         except UserRepositoryError as exc:
             self.logger.exception("User registration failed")
             raise UserCreationError.create_failed() from exc
@@ -175,6 +185,7 @@ class UserService:
             UserProfile: Updated user profile
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             EmailAlreadyExistsError
             UserNotFoundError (shouldn't happen)
         """
@@ -187,7 +198,15 @@ class UserService:
 
         update_dict = updates.model_dump(exclude_none=True)
 
-        updated_user = self.user_repo.update(current_user.id, **update_dict)
+        try:
+            updated_user = self.user_repo.update(current_user.id, **update_dict)
+        except DatabaseConflictError as exc:
+            if exc.constraint_name != "users_email_key":
+                raise
+            self.logger.warning(
+                "Profile update rejected: email already registered | user_id=%s", current_user.id
+            )
+            raise EmailAlreadyExistsError.already_in_use(str(updates.email)) from exc
 
         if not updated_user:
             self.logger.warning("User missing during profile update | user_id=%s", current_user.id)
@@ -257,6 +276,7 @@ class UserService:
             current_user: Currently authenticated user
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             UserDeleteError: User has content that prevents deletion
             UserNotFoundError: User not found (shouldn't happen)
 

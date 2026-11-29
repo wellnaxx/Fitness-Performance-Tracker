@@ -4,10 +4,12 @@ import logging
 from contextlib import contextmanager
 from typing import TYPE_CHECKING, Protocol, cast
 
+from psycopg import IntegrityError
 from psycopg.abc import QueryNoTemplate
 
 from core.errors.base import RepositoryError
 from core.errors.database import DatabaseError
+from data.conflicts import conflict_from
 from data.connection import get_connection
 
 if TYPE_CHECKING:
@@ -100,6 +102,8 @@ def transaction_cursor() -> Generator[Cursor[Row]]:
     except (DatabaseError, RepositoryError):
         raise
     except Exception as exc:
+        if conflict := conflict_from(exc):
+            raise conflict from exc
         logger.exception("Transactional database operation failed")
         raise DatabaseError.write_failed(exc) from exc
 
@@ -124,14 +128,24 @@ def execute_insert_tx(cursor: Cursor[Row], sql: SQLQuery, params: SQLParams = ()
     IMPORTANT: SQL must include RETURNING id.
     """
     logger.debug("INSERT (tx) %s | parameter_count=%d", sql, len(params))
-    cursor.execute(_as_query(sql), params)
+    try:
+        cursor.execute(_as_query(sql), params)
+    except IntegrityError as exc:
+        if conflict := conflict_from(exc):
+            raise conflict from exc
+        raise
     return _extract_inserted_id(cursor.fetchone())
 
 
 def execute_write_tx(cursor: Cursor[Row], sql: SQLQuery, params: SQLParams = ()) -> int:
     """Execute an UPDATE or DELETE inside an open transaction and return affected row count."""
     logger.debug("WRITE (tx) %s | parameter_count=%d", sql, len(params))
-    cursor.execute(_as_query(sql), params)
+    try:
+        cursor.execute(_as_query(sql), params)
+    except IntegrityError as exc:
+        if conflict := conflict_from(exc):
+            raise conflict from exc
+        raise
     return int(cursor.rowcount)
 
 
@@ -203,6 +217,8 @@ def execute_insert(sql: SQLQuery, params: SQLParams = ()) -> int:
     except DatabaseError:
         raise
     except Exception as exc:
+        if conflict := conflict_from(exc):
+            raise conflict from exc
         logger.exception("Database insert failed")
         raise DatabaseError.insert_failed(exc) from exc
 
@@ -221,5 +237,7 @@ def execute_write(sql: SQLQuery, params: SQLParams = ()) -> int:
     except DatabaseError:
         raise
     except Exception as exc:
+        if conflict := conflict_from(exc):
+            raise conflict from exc
         logger.exception("Database write failed")
         raise DatabaseError.write_failed(exc) from exc
