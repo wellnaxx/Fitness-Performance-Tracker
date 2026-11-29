@@ -73,6 +73,7 @@ class WorkoutExerciseService:
             WorkoutExercisePublic schema of the created workout exercise
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             WorkoutExerciseCreationError: If insertion or its readback fails.
             WorkoutExerciseValidationError: If the position is outside 0..current_count.
             WorkoutNotFoundError: If the workout does not exist or is not accessible to the user
@@ -171,6 +172,7 @@ class WorkoutExerciseService:
             WorkoutExercisePublic schema of the updated workout exercise
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             WorkoutExerciseNotFoundError: If the workout exercise is not found, not in the specified workout,
             or not visible to the user
             WorkoutNotFoundError: If the workout does not exist or is not accessible to the user
@@ -225,6 +227,7 @@ class WorkoutExerciseService:
             None after successful completion.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             WorkoutExerciseNotFoundError: If the workout exercise is not found, not in the specified
             workout, or not visible to the user
             WorkoutNotFoundError: If the workout does not exist or is not accessible to the user

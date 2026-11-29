@@ -26,6 +26,7 @@ class UserRepositoryPort(Protocol):
             The newly created internal user model.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             UserRepositoryError: If the inserted user cannot be retrieved afterwards.
             DatabaseError: If the database operation fails.
             RowValidationError: If a stored row has invalid field types.
@@ -109,6 +110,7 @@ class UserRepositoryPort(Protocol):
             if the user is missing or disappears before readback.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             UserRepositoryError: If unsupported profile fields are supplied.
             DatabaseError: If the database operation fails.
             RowValidationError: If a stored row has invalid field types.
@@ -158,6 +160,7 @@ class UserRepositoryPort(Protocol):
             True if a row was deleted, otherwise False.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             DatabaseError: If the database operation fails.
         """
         ...

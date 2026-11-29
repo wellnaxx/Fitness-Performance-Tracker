@@ -29,6 +29,7 @@ class SetEntryRepositoryPort(Protocol):
             The persisted set entry with its assigned ID and creation timestamp.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             SetEntryRepositoryError: If the inserted entry cannot be retrieved.
             DatabaseError: If the database operation fails.
             RowValidationError: If a stored row has invalid field types.
@@ -113,6 +114,7 @@ class SetEntryRepositoryPort(Protocol):
             The resulting entry, or None if absent or under another exercise.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             SetEntryRepositoryError: If an update contains unsupported fields.
             DatabaseError: If the database operation fails.
             RowValidationError: If a stored row has invalid field types.

@@ -83,6 +83,10 @@ Queries live in `data/sql/<entity>/<operation>.sql` and are registered in
 structure must use whitelisted columns. Include the SQL files when deploying and
 restart the process after editing cached queries.
 
+Known PostgreSQL uniqueness and exercise-name conflicts become HTTP 409, including
+conflicts detected at commit. Classification uses driver diagnostics and exact
+schema, table, and constraint names; other database failures remain sanitized 500s.
+
 Row conversion belongs in `data/mappers/`, using the shared helpers in
 `data/validation.py`. Goal, set-entry, and workout-exercise writes use the unit of work in
 `data/unit_of_work.py` with explicit commits and rollback on failure. Goal writes
@@ -113,6 +117,17 @@ python -m unittest tests.unit.services.test_user_goals_service -v
 Shared model fixtures live in `tests/fixtures.py`. Tests use mocks and SQLite-backed
 SQL flow tests without requiring a running PostgreSQL server. PostgreSQL constraints,
 locking, and concurrent writes require integration tests against PostgreSQL.
+
+Run the PostgreSQL integration tests in PowerShell:
+
+```powershell
+$env:FITNESS_TEST_POSTGRES_DSN = 'postgresql://postgres@localhost/postgres'
+python -m unittest tests.integration.test_database_invariants -v
+```
+
+The test account needs permission to create and drop databases and install
+`btree_gist`. Tests create and remove a UUID-named database; they do not reset the
+database in the DSN. Without the variable, integration tests are skipped.
 
 Optional development tools:
 
@@ -146,5 +161,27 @@ Routers share Uvicorn access logs and the global exception handlers.
 ## Database
 
 The schema is defined in [data/schema.sql](data/schema.sql).
+
+The database enforces unique usernames/emails, one active goal per user, and
+unique exercise/set positions within their parent. Position constraints are
+[deferred until commit](https://www.postgresql.org/docs/18/sql-createtable.html),
+allowing intermediate collisions during transactional reordering. Contiguous
+numbering remains a service responsibility.
+
+Exercise names remain case-sensitive: custom names may be shared by different
+users, but cannot duplicate a global name or another name owned by the same user.
+This uses PostgreSQL's `btree_gist` extension. The existing account-deletion policy
+sets exercise owners to NULL; deletion is rejected with 409 if that would create
+conflicting global names, and the transaction is rolled back.
+
+For a database created before these constraints, apply the upgrade once:
+
+```bash
+psql -d fitness_performance_tracker -v ON_ERROR_STOP=1 --single-transaction -f data/migrations/001_enforce_invariants.sql
+```
+
+The upgrade requires `btree_gist` and rejects existing conflicting data without
+deleting or renumbering it. Fresh databases receive these constraints from
+`schema.sql`; do not apply this upgrade to them. `init_db --no-reset` is not an upgrade command.
 
 ![Database diagram](docs/images/database-diagram.png)

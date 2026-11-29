@@ -86,6 +86,7 @@ class SetEntryService:
             The persisted set, after shifting entries at or after its position.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             WorkoutExerciseNotFoundError: If the parent is absent or disappears.
             WorkoutNotFoundError: If the parent workout is missing or belongs to another user.
             SetEntryValidationError: If the position exceeds count + 1.
@@ -213,6 +214,7 @@ class SetEntryService:
             The persisted set. Empty updates return its current values.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             SetEntryNotFoundError: If the set is absent or disappears during the update.
             WorkoutExerciseNotFoundError: If the parent is absent or disappears.
             WorkoutNotFoundError: If the workout is missing or belongs to another user.
@@ -325,6 +327,7 @@ class SetEntryService:
             set_entry_id: Set entry to delete.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             SetEntryNotFoundError: If the set is absent or disappears before deletion.
             WorkoutExerciseNotFoundError: If the parent is absent or disappears.
             WorkoutNotFoundError: If the workout is missing or belongs to another user.

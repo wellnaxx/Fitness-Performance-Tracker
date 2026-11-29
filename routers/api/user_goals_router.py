@@ -31,7 +31,12 @@ user_goals_router = APIRouter(
 @user_goals_router.post(
     "/",
     status_code=status.HTTP_201_CREATED,
-    responses={404: {"description": "If the owner disappears before locking."}},
+    responses={
+        409: {
+            "description": "The user already has an active goal."
+        },
+        404: {"description": "If the owner disappears before locking."},
+    },
 )
 def create_goal(
     goal_data: UserGoalCreate,
@@ -49,6 +54,7 @@ def create_goal(
         The persisted record with its assigned ID (HTTP 201).
 
     Raises:
+        DatabaseConflictError: HTTP 409. If the user would have more than one active goal.
         HTTPException: HTTP 401. If Bearer authentication fails.
         UserNotFoundError: HTTP 404. If the owner disappears before locking.
         UserGoalCreationError: HTTP 500. If creation fails.
@@ -151,6 +157,9 @@ def get_goal_by_id(
     "/{goal_id}",
     status_code=status.HTTP_200_OK,
     responses={
+        409: {
+            "description": "The user already has an active goal."
+        },
         404: {
             "description": "If the owner disappears before locking. If no requested owned goal is available."
         },
@@ -175,6 +184,7 @@ def update_goal(
         The requested or updated record (HTTP 200).
 
     Raises:
+        DatabaseConflictError: HTTP 409. If the user would have more than one active goal.
         HTTPException: HTTP 401. If Bearer authentication fails.
         UserNotFoundError: HTTP 404. If the owner disappears before locking.
         UserGoalNotFoundError: HTTP 404. If no requested owned goal is available.
@@ -190,7 +200,12 @@ def update_goal(
     "/{goal_id}/deactivate",
     status_code=status.HTTP_200_OK,
     responses={
-        404: {"description": "If the owner disappears before locking. If no requested owned goal is available."}
+        409: {
+            "description": "The user already has an active goal."
+        },
+        404: {
+            "description": "If the owner disappears before locking. If no requested owned goal is available."
+        },
     },
 )
 def deactivate_goal(
@@ -209,6 +224,7 @@ def deactivate_goal(
         The requested or updated record (HTTP 200).
 
     Raises:
+        DatabaseConflictError: HTTP 409. If the user would have more than one active goal.
         HTTPException: HTTP 401. If Bearer authentication fails.
         UserNotFoundError: HTTP 404. If the owner disappears before locking.
         UserGoalNotFoundError: HTTP 404. If no requested owned goal is available.
@@ -223,7 +239,12 @@ def deactivate_goal(
     "/{goal_id}/activate",
     status_code=status.HTTP_200_OK,
     responses={
-        404: {"description": "If the owner disappears before locking. If no requested owned goal is available."}
+        409: {
+            "description": "The user already has an active goal."
+        },
+        404: {
+            "description": "If the owner disappears before locking. If no requested owned goal is available."
+        },
     },
 )
 def activate_goal(
@@ -242,6 +263,7 @@ def activate_goal(
         The requested or updated record (HTTP 200).
 
     Raises:
+        DatabaseConflictError: HTTP 409. If the user would have more than one active goal.
         HTTPException: HTTP 401. If Bearer authentication fails.
         UserNotFoundError: HTTP 404. If the owner disappears before locking.
         UserGoalNotFoundError: HTTP 404. If no requested owned goal is available.

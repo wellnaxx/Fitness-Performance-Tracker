@@ -34,6 +34,7 @@ class WorkoutExerciseRepositoryPort(Protocol):
             The newly created workout exercise.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             WorkoutExerciseRepositoryError: If the inserted row cannot be retrieved afterwards
             or if the transactional write fails.
         """
@@ -109,6 +110,7 @@ class WorkoutExerciseRepositoryPort(Protocol):
             inside its unit of work to roll back all shifts.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             WorkoutExerciseRepositoryError: If validation, mapping, or the transaction fails.
         """
         ...
@@ -127,6 +129,7 @@ class WorkoutExerciseRepositoryPort(Protocol):
             True if a row was deleted, otherwise False.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             WorkoutExerciseRepositoryError: If the transactional write fails.
         """
         ...

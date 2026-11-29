@@ -75,6 +75,7 @@ class UserGoalsService:
             The persisted goal after the transaction commits.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             UserNotFoundError: If the owner disappears before the transaction acquires its lock.
             UserGoalCreationError: If creation fails; preceding active-goal changes are rolled back.
             DatabaseError: If persistence fails.
@@ -190,6 +191,7 @@ class UserGoalsService:
             The updated goal after commit; an activation also deactivates any other active goal.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             UserNotFoundError: If the owner no longer exists when locking begins.
             UserGoalNotFoundError: If the goal is missing, unowned, or disappears during the update.
             UserGoalValidationError: If the resulting end date precedes the start date.
@@ -243,6 +245,7 @@ class UserGoalsService:
             The active goal after the transaction commits.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             UserNotFoundError: If the owner no longer exists when locking begins.
             UserGoalNotFoundError: If the goal is missing, unowned, or disappears during activation.
             DatabaseError: If persistence fails.
@@ -283,6 +286,7 @@ class UserGoalsService:
             The inactive goal after the transaction commits.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             UserNotFoundError: If the owner no longer exists when locking begins.
             UserGoalNotFoundError: If the goal is missing, unowned, or disappears during deactivation.
             DatabaseError: If persistence fails.

@@ -25,6 +25,9 @@ set_entry_router = APIRouter(
     "/",
     status_code=status.HTTP_201_CREATED,
     responses={
+        409: {
+            "description": "A set position conflicts with an existing set."
+        },
         404: {"description": "The set or a parent record is missing or inaccessible."},
         400: {"description": "The operation violates set ordering or parent constraints."},
     },
@@ -53,6 +56,7 @@ def create_set(
         The persisted record with its assigned ID (HTTP 201).
 
     Raises:
+        DatabaseConflictError: HTTP 409. If a set position conflicts with an existing set.
         HTTPException: HTTP 401. If Bearer authentication fails.
         WorkoutNotFoundError: HTTP 404. If the workout is missing or unowned.
         WorkoutExerciseNotFoundError: HTTP 404. If the parent workout exercise is missing.
@@ -142,6 +146,9 @@ def list_by_workout_exercise(
     "/{set_entry_id}",
     status_code=status.HTTP_200_OK,
     responses={
+        409: {
+            "description": "A set position conflicts with an existing set."
+        },
         404: {"description": "The set or a parent record is missing or inaccessible."},
         400: {"description": "The operation violates set ordering or parent constraints."},
     },
@@ -180,6 +187,7 @@ def update(
         The requested or updated record (HTTP 200).
 
     Raises:
+        DatabaseConflictError: HTTP 409. If a set position conflicts with an existing set.
         HTTPException: HTTP 401. If Bearer authentication fails.
         WorkoutNotFoundError: HTTP 404. If the workout is missing or unowned.
         WorkoutExerciseNotFoundError: HTTP 404. If the parent workout exercise is missing.
@@ -197,6 +205,9 @@ def update(
     "/{set_entry_id}",
     status_code=status.HTTP_204_NO_CONTENT,
     responses={
+        409: {
+            "description": "A set position conflicts with an existing set."
+        },
         404: {"description": "The set or a parent record is missing or inaccessible."},
         400: {"description": "The operation violates set ordering or parent constraints."},
     },
@@ -229,6 +240,7 @@ def delete(
         An empty response after successful completion (HTTP 204).
 
     Raises:
+        DatabaseConflictError: HTTP 409. If a set position conflicts with an existing set.
         HTTPException: HTTP 401. If Bearer authentication fails.
         WorkoutNotFoundError: HTTP 404. If the workout is missing or unowned.
         WorkoutExerciseNotFoundError: HTTP 404. If the parent workout exercise is missing.

@@ -28,6 +28,7 @@ class ExerciseRepositoryPort(Protocol):
             ExercisePublic: The newly created exercise data.
 
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             ExerciseRepositoryError: If the exercise could not be retrieved after creation.
             DatabaseError: If the database operation fails.
             RowValidationError: If a stored row has invalid field types.
@@ -102,6 +103,7 @@ class ExerciseRepositoryPort(Protocol):
         Returns:
             ExercisePublic: The updated exercise data if the update was successful, otherwise None.
         Raises:
+            DatabaseConflictError: If a recognized database constraint rejects the write or commit.
             ExerciseRepositoryError: If invalid update fields are provided.
             DatabaseError: If the database operation fails.
             RowValidationError: If a stored row has invalid field types.

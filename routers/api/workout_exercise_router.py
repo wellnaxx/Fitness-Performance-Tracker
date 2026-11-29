@@ -29,6 +29,9 @@ workout_exercise_router = APIRouter(
     "/",
     status_code=status.HTTP_201_CREATED,
     responses={
+        409: {
+            "description": "A workout exercise position conflicts with an existing exercise."
+        },
         404: {"description": "The workout or an exercise record is missing or inaccessible."},
         400: {"description": "If the position is outside the permitted range."},
     },
@@ -51,6 +54,7 @@ def create_workout_exercise(
         The persisted record with its assigned ID (HTTP 201).
 
     Raises:
+        DatabaseConflictError: HTTP 409. If a workout exercise position conflicts with an existing exercise.
         HTTPException: HTTP 401. If Bearer authentication fails.
         WorkoutNotFoundError: HTTP 404. If the parent workout is missing or unowned.
         ExerciseNotFoundError: HTTP 404. If the exercise reference is not visible.
@@ -130,6 +134,9 @@ def list_workout_exercises(
     "/{workout_exercise_id}",
     status_code=status.HTTP_200_OK,
     responses={
+        409: {
+            "description": "A workout exercise position conflicts with an existing exercise."
+        },
         404: {"description": "The workout or an exercise record is missing or inaccessible."},
         400: {"description": "If the position is outside the permitted range."},
     },
@@ -154,6 +161,7 @@ def update_workout_exercise(
         The requested or updated record (HTTP 200).
 
     Raises:
+        DatabaseConflictError: HTTP 409. If a workout exercise position conflicts with an existing exercise.
         HTTPException: HTTP 401. If Bearer authentication fails.
         WorkoutNotFoundError: HTTP 404. If the parent workout is missing or unowned.
         WorkoutExerciseNotFoundError: HTTP 404. If the entry is absent from the workout.
@@ -170,7 +178,12 @@ def update_workout_exercise(
 @workout_exercise_router.delete(
     "/{workout_exercise_id}",
     status_code=status.HTTP_204_NO_CONTENT,
-    responses={404: {"description": "The workout or an exercise record is missing or inaccessible."}},
+    responses={
+        409: {
+            "description": "A workout exercise position conflicts with an existing exercise."
+        },
+        404: {"description": "The workout or an exercise record is missing or inaccessible."},
+    },
 )
 def delete_workout_exercise(
     workout_id: Annotated[int, Path(gt=0, description="Parent workout ID.")],
@@ -190,6 +203,7 @@ def delete_workout_exercise(
         An empty response after successful completion (HTTP 204).
 
     Raises:
+        DatabaseConflictError: HTTP 409. If a workout exercise position conflicts with an existing exercise.
         HTTPException: HTTP 401. If Bearer authentication fails.
         WorkoutNotFoundError: HTTP 404. If the parent workout is missing or unowned.
         WorkoutExerciseNotFoundError: HTTP 404. If the entry is absent from the workout.
