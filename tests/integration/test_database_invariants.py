@@ -6,19 +6,12 @@ creates a UUID-named database and removes only that database after testing.
 
 from __future__ import annotations
 
-import os
 from concurrent.futures import ThreadPoolExecutor
-from pathlib import Path
 from queue import Queue
-from threading import Event
-from time import monotonic
-from unittest import SkipTest, TestCase
 from unittest.mock import patch
-from uuid import uuid4
 
 import psycopg
 from psycopg import sql
-from psycopg.conninfo import make_conninfo
 from psycopg.errors import ExclusionViolation, UniqueViolation
 
 from core.errors.database import DatabaseConflictError
@@ -42,8 +35,8 @@ from services.user_goals_service import UserGoalsService
 from services.user_service import UserService
 from services.workout_exercise_service import WorkoutExerciseService
 from tests.fixtures import goal, user
+from tests.integration.support import ROOT, PostgresIntegrationTestCase
 
-ROOT = Path(__file__).resolve().parents[2]
 ORDER_CONSTRAINTS = (
     ("workout_exercises", "workout_exercises_workout_id_order_index_key"),
     ("set_entries", "set_entries_workout_exercise_id_set_number_key"),
@@ -51,69 +44,13 @@ ORDER_CONSTRAINTS = (
 )
 
 
-class PostgreSQLInvariantTests(TestCase):
-    @classmethod
-    def setUpClass(cls) -> None:
-        cls.admin_dsn = os.environ.get("FITNESS_TEST_POSTGRES_DSN", "")
-        if not cls.admin_dsn:
-            raise SkipTest("Set FITNESS_TEST_POSTGRES_DSN to run PostgreSQL integration tests")  # noqa: TRY003
-        cls.database_name = f"fitness_invariants_test_{uuid4().hex}"
-        cls.dsn = make_conninfo(cls.admin_dsn, dbname=cls.database_name)
-        with psycopg.connect(cls.admin_dsn, autocommit=True) as admin:
-            admin.execute(
-                sql.SQL("CREATE DATABASE {} TEMPLATE template0").format(sql.Identifier(cls.database_name))
-            )
-        cls.addClassCleanup(cls.drop_database)
-        with psycopg.connect(cls.dsn) as connection:
-            connection.execute((ROOT / "data/schema.sql").read_bytes())
-
-    @classmethod
-    def drop_database(cls) -> None:
-        # The name is generated above, never taken from the supplied DSN.
-        if not cls.database_name.startswith("fitness_invariants_test_"):
-            raise RuntimeError("Refusing to remove a database outside the test namespace")  # noqa: TRY003
-        with psycopg.connect(cls.admin_dsn, autocommit=True) as admin:
-            admin.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(cls.database_name)))
-
-    def setUp(self) -> None:
-        self.connection = psycopg.connect(self.dsn, autocommit=True)
-        self.addCleanup(self.connection.close)
-        self.connection.execute("TRUNCATE users RESTART IDENTITY CASCADE")
-        self.connection.execute("""
-            INSERT INTO users (id, username, email, first_name, last_name, date_of_birth, password_hash)
-            OVERRIDING SYSTEM VALUE VALUES
-                (7, 'owner', 'owner@example.com', 'Test', 'Owner', '2000-01-01', 'hash'),
-                (8, 'other', 'other@example.com', 'Test', 'Other', '2000-01-01', 'hash');
-            SELECT setval(pg_get_serial_sequence('users', 'id'), 100);
-            INSERT INTO exercises (id, name, muscle_group, is_compound, is_custom, created_by)
-            OVERRIDING SYSTEM VALUE VALUES
-                (13, 'Global', 'legs', TRUE, FALSE, NULL),
-                (19, 'Custom', 'legs', TRUE, TRUE, 7);
-            SELECT setval(pg_get_serial_sequence('exercises', 'id'), 100);
-            INSERT INTO workouts (id, user_id, name, workout_date)
-            OVERRIDING SYSTEM VALUE VALUES (11, 7, 'Workout', '2026-01-01'), (12, 8, 'Other', '2026-01-01');
-        """)
-        self.enterContext(patch("data.executor.get_connection", side_effect=lambda: psycopg.connect(self.dsn)))
-        self.enterContext(
-            patch("data.unit_of_work.get_connection", side_effect=lambda: psycopg.connect(self.dsn))
-        )
-
+class PostgreSQLInvariantTests(PostgresIntegrationTestCase):
     def add_exercise(self, name: str, owner: int | None) -> None:
         self.connection.execute(
             "INSERT INTO exercises (name, muscle_group, is_compound, is_custom, created_by) "
             "VALUES (%s, 'legs', TRUE, %s, %s)",
             (name, owner is not None, owner),
         )
-
-    def seed_entries(self) -> None:
-        self.connection.execute("""
-            INSERT INTO workout_exercises (id, workout_id, exercise_id, order_index)
-            OVERRIDING SYSTEM VALUE VALUES (17, 11, 13, 0), (18, 11, 19, 1), (19, 11, 13, 2);
-            SELECT setval(pg_get_serial_sequence('workout_exercises', 'id'), 100);
-            INSERT INTO set_entries (id, workout_exercise_id, set_number, reps, weight)
-            OVERRIDING SYSTEM VALUE VALUES (31, 17, 1, 5, 20), (32, 17, 2, 5, 20), (33, 17, 3, 5, 20);
-            SELECT setval(pg_get_serial_sequence('set_entries', 'id'), 100);
-        """)
 
     def test_exercise_visibility_names_and_case_sensitivity(self) -> None:
         self.add_exercise("Shared", 7)
@@ -254,17 +191,6 @@ class PostgreSQLInvariantTests(TestCase):
                 connection.commit()
             connection.rollback()
         self.assertEqual(raised.exception.diag.constraint_name, ORDER_CONSTRAINTS[2][1])
-
-    def wait_for_lock(self, pid: int) -> None:
-        deadline = monotonic() + 5
-        while monotonic() < deadline:
-            state = self.connection.execute(
-                "SELECT wait_event_type FROM pg_stat_activity WHERE pid = %s", (pid,)
-            ).fetchone()
-            if state == ("Lock",):
-                return
-            Event().wait(0.01)
-        self.fail("Second writer did not wait on the database constraint")
 
     def test_concurrent_identity_and_visibility_conflicts_are_enforced(self) -> None:
         user_insert = """INSERT INTO users

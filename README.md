@@ -102,10 +102,10 @@ meal-item lists return all matching entries without pagination.
 
 ## Tests
 
-Run the database-independent suite:
+Run the unit suite:
 
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests/unit -t . -v
 ```
 
 Run one module:
@@ -122,12 +122,23 @@ Run the PostgreSQL integration tests in PowerShell:
 
 ```powershell
 $env:FITNESS_TEST_POSTGRES_DSN = 'postgresql://postgres@localhost/postgres'
-python -m unittest tests.integration.test_database_invariants -v
+python -m unittest discover -s tests/integration -t . -v
 ```
 
 The test account needs permission to create and drop databases and install
 `btree_gist`. Tests create and remove a UUID-named database; they do not reset the
 database in the DSN. Without the variable, integration tests are skipped.
+Fixtures load the real schema and redirect repository/UoW connections to each
+test class's database. Integration coverage includes repository CRUD and ownership,
+filters, numeric/time values, constraints, cascades, migrations, transaction rollback,
+and concurrent writers. Lock tests wait for PostgreSQL to report a blocked backend
+before releasing the owning transaction; connection and statement waits are bounded.
+
+To run both suites, set the test DSN above and run:
+
+```bash
+python -m unittest discover -s tests -v
+```
 
 Optional development tools:
 
