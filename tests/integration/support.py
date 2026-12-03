@@ -15,6 +15,8 @@ import psycopg
 from psycopg import sql
 from psycopg.conninfo import make_conninfo
 
+from data.migrate import apply_migrations
+
 if TYPE_CHECKING:
     from data.executor import Row
 
@@ -44,7 +46,7 @@ class PostgresIntegrationTestCase(TestCase):
             )
             cls.addClassCleanup(cls.drop_database)
         with psycopg.connect(cls.dsn) as connection:
-            connection.execute((ROOT / "data/schema.sql").read_bytes())
+            apply_migrations(connection)
 
     @classmethod
     def drop_database(cls) -> None:

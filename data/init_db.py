@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, cast
 
 from core.logging_config import configure_logging
 from data.connection import get_connection
+from data.migrate import apply_migrations
 
 if TYPE_CHECKING:
     from psycopg import Cursor
@@ -16,7 +17,7 @@ type Row = tuple[object, ...]
 
 
 BASE_DIR = Path(__file__).resolve().parent
-SCHEMA_FILE = BASE_DIR / "schema.sql"
+RESET_FILE = BASE_DIR / "migrations" / "metadata" / "reset.sql"
 SEED_FILE = BASE_DIR / "seed.sql"
 
 logger = logging.getLogger(__name__)
@@ -29,8 +30,7 @@ def run_sql_file(cursor: Cursor[Row], file_path: Path) -> None:
 
 
 def reset_database(cursor: Cursor[Row]) -> None:
-    cursor.execute(cast("Query", "DROP SCHEMA public CASCADE;"))
-    cursor.execute(cast("Query", "CREATE SCHEMA public;"))
+    run_sql_file(cursor, RESET_FILE)
 
 
 def init_db(reset: bool = True, seed: bool = True) -> None:
@@ -45,8 +45,8 @@ def init_db(reset: bool = True, seed: bool = True) -> None:
                 logger.info("Resetting database...")
                 reset_database(typed_cursor)
 
-            logger.info("Running schema.sql...")
-            run_sql_file(typed_cursor, SCHEMA_FILE)
+            logger.info("Applying database migrations...")
+            apply_migrations(conn)
 
             if seed and SEED_FILE.exists():
                 logger.info("Running seed.sql...")
@@ -63,7 +63,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument(
         "--no-reset",
         action="store_true",
-        help="Do not drop and recreate the public schema before running schema.sql.",
+        help="Apply pending migrations without dropping the public schema.",
     )
     parser.add_argument(
         "--no-seed",
