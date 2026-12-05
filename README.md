@@ -33,14 +33,14 @@ Run commands from the repository root.
    CREATE DATABASE fitness_performance_tracker;
    ```
 
-5. Initialize the schema and seed data:
+5. Apply migrations and seed data:
 
    ```bash
-   python -m data.init_db
+   python -m data.init_db --no-reset
    ```
 
-   This drops and recreates the `public` schema by default. Use `--no-reset` to
-   skip that step and `--no-seed` to skip seed data.
+   Use `--no-seed` to skip seed data. Running `init_db` without `--no-reset`
+   drops and recreates the `public` schema. Use the migration commands below for upgrades.
 
 6. Start the API:
 
@@ -133,7 +133,8 @@ Configuration lives in `core/logging_config.py`.
 
 ## Database
 
-The schema is defined in [data/schema.sql](data/schema.sql) and requires `btree_gist`.
+[data/schema.sql](data/schema.sql) is the current schema reference. Migrations
+install and upgrade the schema, including the required `btree_gist` extension.
 
 The database enforces unique usernames/emails, one active goal per user, and
 unique exercise/set positions within their parent. Position constraints are
@@ -146,14 +147,27 @@ users, but cannot duplicate a global name or another name owned by the same user
 Account deletion sets exercise owners to NULL and returns 409 if that would create
 conflicting global names.
 
-For a database created before these constraints, apply the upgrade once:
+Apply pending migrations or inspect their status:
 
 ```bash
-psql -d fitness_performance_tracker -v ON_ERROR_STOP=1 --single-transaction -f data/migrations/001_enforce_invariants.sql
+python -m data.migrate
+python -m data.migrate --status
 ```
 
-The upgrade rejects conflicting data without deleting or renumbering it. Fresh
-databases already receive these constraints from `schema.sql`.
-`init_db --no-reset` does not apply upgrades.
+Numbered SQL files live in `data/migrations/`. Applied versions and checksums are
+recorded in `public.schema_migrations`. Pending migrations run in one transaction;
+failures roll back the batch, and simultaneous runners serialize through a database lock.
+
+For an existing database without migration history, choose the matching baseline:
+
+- Original schema, before the invariant upgrade: `python -m data.migrate --baseline 000`.
+- Schema already matching `schema.sql`: `python -m data.migrate --baseline 001`.
+
+Baselining records those versions without executing their SQL, then applies later
+migrations. Choose a baseline only when the existing schema matches it; fresh
+databases need no baseline. Conflicting existing data aborts upgrades without repair.
+
+Add new `NNN_description.sql` files for changes; do not edit or remove applied files.
+SQL must support transactional execution; the runner owns transaction control.
 
 ![Database diagram](docs/images/database-diagram.png)
